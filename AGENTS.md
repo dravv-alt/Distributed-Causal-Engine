@@ -77,7 +77,7 @@ Update each item after its verification passes. Record commands, evidence, task 
 - [ ] Phase 4 — Blind RCA pilot
   - [x] 4a. Build the isolated telemetry-only Parquet boundary and deterministic case selection.
   - [x] 4b. Freeze DCE, strongest-signal and graph-only inference. Verify synthetic controls, label independence and repeatability.
-  - [ ] 4c. Validate root, affected-service, directed-edge, onset and abstention scoring independently.
+  - [x] 4c. Validate root, affected-service, directed-edge, onset and abstention scoring independently.
   - [ ] 4d. Seal an untouched holdout. Run and independently reproduce at least 20 eligible external TrainTicket incidents, target 30.
 - [ ] Phase 5 — Evidence-driven development
   - [ ] 5a. Use reproducible external results to identify a justified hypothesis or a documented decision against retraining.
