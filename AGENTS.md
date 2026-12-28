@@ -70,7 +70,7 @@ Update each item after its verification passes. Record commands, evidence, task 
   - [ ] 1d. Verify ops-lite v2.1 revision, release counts, actual Parquet schemas and access.
 - [ ] Phase 2 — Diagnostic evidence correctness
   - [x] 2a. Reproduce both false diagnoses. Enforce symptom eligibility and explicit unknown outcomes without losing non-temporal evidence.
-  - [ ] 2b. Test direction, coverage, cycles, comparable onset, ties and positive controls.
+  - [x] 2b. Test direction, coverage, cycles, comparable onset, ties and positive controls.
 - [ ] Phase 3 — Transactional intake
   - [ ] 3a. Specify stable event identity, supported counters, validation and raw retention.
   - [ ] 3b. Process accepted events transactionally. Prove retries, deduplication, watermark and restart behavior via OTLP and replay.

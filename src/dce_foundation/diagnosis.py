@@ -6,8 +6,9 @@ or a causal conclusion. Every contribution retains its source evidence IDs.
 """
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import dataclass
+from math import fsum, isclose
 from typing import Iterable, Mapping
 
 from .representation_v2.model import Dependency, Relation
@@ -127,41 +128,46 @@ def rank_candidates(
     # In a caller -> callee graph, an upstream fault can affect its callers
     # through the dependency path in reverse. This component measures observed
     # affected callers only; it does not infer a causal edge.
-    reverse: dict[str, set[str]] = defaultdict(set)
-    valid_edges: list[Dependency] = []
+    reverse: dict[str, list[Dependency]] = defaultdict(list)
     for dep in dependencies:
         if (dep.relation_type == Relation.CALLS and dep.epistemic_status == "OBSERVED"
                 and dep.source in candidate_set and dep.target in candidate_set and dep.evidence):
-            reverse[dep.target].add(dep.source)
-            valid_edges.append(dep)
+            if dep.source != dep.target:
+                reverse[dep.target].append(dep)
+    for edges in reverse.values():
+        edges.sort(key=lambda edge: (edge.source, edge.dependency_id))
 
     component_exclusions: dict[str, dict] = {}
-    if valid_edges and topology_coverage is not None and candidate_set <= topology_coverage:
+    if reverse and topology_coverage is not None and candidate_set <= topology_coverage:
         symptomatic = set(rows_by_resource)
         impact_values: dict[str, float] = {}
         impact_evidence: dict[str, list[str]] = {}
         for name in names:
-            visited: set[str] = set()
-            pending = list(reverse.get(name, ()))
+            # Keep a deterministic shortest witness path per affected caller.
+            # Mark the origin visited immediately, including in cyclic graphs.
+            parent: dict[str, Dependency] = {}
+            pending = deque([name])
             while pending:
-                caller = pending.pop()
-                if caller in visited:
-                    continue
-                visited.add(caller)
-                pending.extend(reverse.get(caller, ()))
-            affected = visited & symptomatic
+                for edge in reverse.get(pending.popleft(), ()):
+                    if edge.source != name and edge.source not in parent:
+                        parent[edge.source] = edge
+                        pending.append(edge.source)
+            affected = parent.keys() & symptomatic
             impact_values[name] = float(len(affected))
-            edge_ids = [e.dependency_id for e in valid_edges
-                        if e.target in visited | {name} and e.source in visited | {name}]
-            signal_refs = [row.evidence_id for resource in affected
-                           for row in rows_by_resource[resource]]
-            impact_evidence[name] = sorted(set(edge_ids + signal_refs))
+            refs = set()
+            for caller in affected:
+                refs.update(row.evidence_id for row in rows_by_resource[caller])
+                while caller != name:
+                    edge = parent[caller]
+                    refs.add(edge.dependency_id)
+                    caller = edge.target
+            impact_evidence[name] = sorted(refs)
         if any(impact_values.values()):
             component_ranks["observed_caller_impact"] = _average_ranks(impact_values)
             component_evidence["observed_caller_impact"] = impact_evidence
         else:
             component_exclusions["observed_caller_impact"] = {"reason": "no_affected_callers"}
-    elif valid_edges:
+    elif reverse:
         component_exclusions["observed_caller_impact"] = {
             "reason": "topology_coverage_not_declared_for_all_candidates",
             "covered_resource_ids": sorted(topology_coverage or set()),
@@ -207,8 +213,8 @@ def rank_candidates(
     for name in names:
         contributions = {component: component_ranks[component].get(name, 0.0)
                          for component in active_components}
-        available = [component for component in active_components if name in component_ranks[component]]
-        score = sum(contributions.values()) / len(active_components)
+        available = [component for component in active_components if component_evidence[component].get(name)]
+        score = fsum(contributions.values()) / len(active_components)
         ranked.append({
             "resource_id": name,
             "score": score,
@@ -221,7 +227,7 @@ def rank_candidates(
             "components_with_direct_evidence": available,
         })
     ranked.sort(key=lambda row: (-row["score"], row["resource_id"]))
-    top = [row for row in ranked if row["score"] == ranked[0]["score"]]
+    top = [row for row in ranked if isclose(row["score"], ranked[0]["score"], rel_tol=0, abs_tol=1e-12)]
     status = "CANDIDATE" if len(top) == 1 and ranked[0]["score"] > 0 else "ABSTAIN"
     reason = None if status == "CANDIDATE" else (
         "top_score_tie" if len(top) > 1 else "no_positive_evidence_score"
