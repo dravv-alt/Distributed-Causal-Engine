@@ -10,6 +10,7 @@ import sqlite3
 from typing import Iterator
 
 from .otlp import BatchMetadata
+from .projection import project
 
 
 class StoreUnavailable(RuntimeError):
@@ -114,6 +115,15 @@ class IntakeStore:
                             row["event_time_min_unix_nano"], row["event_time_max_unix_nano"], row["item_count"],
                             row["resource_count"], json.loads(row["summary_json"]), row["payload"] if include_payload else None)
                 for row in rows]
+
+    def counter_windows(self, start_ns: int, end_ns: int, window_ns: int,
+                        allowed_lateness_ns: int = 0) -> dict:
+        """Use one SQLite read snapshot. No replay cursor or analytical state to lose."""
+        with self._connection() as connection:
+            batches = connection.execute(
+                "SELECT sequence, payload FROM intake_batches WHERE signal='metrics' ORDER BY sequence"
+            )
+            return project(batches, start_ns, end_ns, window_ns, allowed_lateness_ns)
 
     def stats(self) -> dict:
         with self._connection() as connection:

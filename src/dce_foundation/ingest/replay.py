@@ -12,9 +12,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Replay DCE OTLP intake batches in durable receipt order")
     parser.add_argument("--database", default="data/raw/intake/dce-intake.sqlite3")
     parser.add_argument("--after-sequence", default=0, type=int)
+    parser.add_argument("--counters", nargs=4, type=int,
+                        metavar=("START_NS", "END_NS", "WINDOW_NS", "LATENESS_NS"))
     args = parser.parse_args()
+    if args.counters and args.after_sequence:
+        parser.error("counter aggregation requires complete receipt history")
     store = IntakeStore(args.database)
     store.initialize()
+    if args.counters:
+        try:
+            print(json.dumps(store.counter_windows(*args.counters), sort_keys=True))
+        except ValueError as exc:
+            parser.error(str(exc))
+        return
     for batch in store.replay(args.after_sequence, include_payload=True):
         print(json.dumps({
             "sequence": batch.sequence, "signal": batch.signal, "received_at": batch.received_at,

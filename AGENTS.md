@@ -73,7 +73,7 @@ Update each item after its verification passes. Record commands, evidence, task 
   - [x] 2b. Test direction, coverage, cycles, comparable onset, ties and positive controls.
 - [ ] Phase 3 — Transactional intake
   - [x] 3a. Specify stable event identity, supported counters, validation and raw retention.
-  - [ ] 3b. Process accepted events transactionally. Prove retries, deduplication, watermark and restart behavior via OTLP and replay.
+  - [x] 3b. Process accepted events transactionally. Prove retries, deduplication, watermark and restart behavior via OTLP and replay.
 - [ ] Phase 4 — Blind RCA pilot
   - [ ] 4a. Build the isolated telemetry-only Parquet boundary and deterministic case selection.
   - [ ] 4b. Freeze DCE, strongest-signal and graph-only inference. Verify synthetic controls, label independence and repeatability.

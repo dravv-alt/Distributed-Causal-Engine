@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 from google.rpc import status_pb2
 
@@ -32,6 +32,15 @@ def create_app(store_path: str | Path | None = None, max_payload_bytes: int = 4 
     @app.get("/healthz")
     def healthz():
         return {"status": "ok", "storage": store.stats()}
+
+    @app.get("/v1/counters")
+    def counters(start_ns: int, end_ns: int, window_ns: int, allowed_lateness_ns: int = 0):
+        try:
+            return store.counter_windows(start_ns, end_ns, window_ns, allowed_lateness_ns)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except StoreUnavailable as exc:
+            raise HTTPException(503, str(exc)) from exc
 
     async def accept(request: Request, signal: str) -> Response:
         content_type = request.headers.get("content-type", "").split(";", 1)[0].lower()
