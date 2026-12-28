@@ -66,7 +66,7 @@ Update each item after its verification passes. Record commands, evidence, task 
 - [ ] Phase 1 — Evidence integrity and evaluation contracts
   - [x] 1a. Audit E036 exact, near-duplicate and template-family overlap. Make grouped splits reproducible and check class coverage.
   - [x] 1b. Inventory missing evidence, reconcile protected files read-only and document E016/E037 shortcut risk.
-  - [ ] 1c. Freeze the pilot selection, information boundary, baselines, metrics and holdout rules.
+  - [x] 1c. Freeze the pilot selection, information boundary, baselines, metrics and holdout rules.
   - [ ] 1d. Verify ops-lite v2.1 revision, release counts, actual Parquet schemas and access.
 - [ ] Phase 2 — Diagnostic evidence correctness
   - [ ] 2a. Reproduce both false diagnoses. Enforce symptom eligibility and explicit unknown outcomes without losing non-temporal evidence.
