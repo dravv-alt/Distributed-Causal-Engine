@@ -75,7 +75,7 @@ Update each item after its verification passes. Record commands, evidence, task 
   - [x] 3a. Specify stable event identity, supported counters, validation and raw retention.
   - [x] 3b. Process accepted events transactionally. Prove retries, deduplication, watermark and restart behavior via OTLP and replay.
 - [ ] Phase 4 — Blind RCA pilot
-  - [ ] 4a. Build the isolated telemetry-only Parquet boundary and deterministic case selection.
+  - [x] 4a. Build the isolated telemetry-only Parquet boundary and deterministic case selection.
   - [ ] 4b. Freeze DCE, strongest-signal and graph-only inference. Verify synthetic controls, label independence and repeatability.
   - [ ] 4c. Validate root, affected-service, directed-edge, onset and abstention scoring independently.
   - [ ] 4d. Seal an untouched holdout. Run and independently reproduce at least 20 eligible external TrainTicket incidents, target 30.
