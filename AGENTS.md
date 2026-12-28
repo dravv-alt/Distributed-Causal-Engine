@@ -64,7 +64,7 @@ Repeat review → plan → implement → verify → task commits → phase-summa
 Update each item after its verification passes. Record commands, evidence, task commits, limits and next steps in [the implementation log](docs/implementation-log.md). Work on `build`. Keep historical records unchanged. An unchecked external dependency does not prevent independent local work.
 
 - [ ] Phase 1 — Evidence integrity and evaluation contracts
-  - [ ] 1a. Audit E036 exact, near-duplicate and template-family overlap. Make grouped splits reproducible and check class coverage.
+  - [x] 1a. Audit E036 exact, near-duplicate and template-family overlap. Make grouped splits reproducible and check class coverage.
   - [ ] 1b. Inventory missing evidence, reconcile protected files read-only and document E016/E037 shortcut risk.
   - [ ] 1c. Freeze the pilot selection, information boundary, baselines, metrics and holdout rules.
   - [ ] 1d. Verify ops-lite v2.1 revision, release counts, actual Parquet schemas and access.
