@@ -2,7 +2,9 @@ import asyncio
 
 import httpx
 import pytest
-from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import ExportMetricsServiceRequest
+from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import (
+    ExportMetricsServiceRequest,
+)
 from opentelemetry.proto.metrics.v1 import metrics_pb2
 
 from dce_foundation.ingest.app import PROTOBUF_CONTENT_TYPE, create_app
@@ -175,6 +177,7 @@ def test_invalid_or_excessive_windows_return_no_partial_view(tmp_path, bounds):
 def test_projection_limit_and_cli_restart(tmp_path, monkeypatch, capsys):
     import json
     import sys
+
     from dce_foundation.ingest import projection, replay
 
     db = tmp_path / "cli.sqlite"

@@ -24,7 +24,7 @@ def test_historical_leakage_and_candidate_manifest():
     parts, _ = reconstruct(ROOT / EXPERIMENT / "generate.py")
     rows = parts["train"] + parts["test"]
     assert split(rows) == split(reversed(rows))
-    assert {r.key for r in rows} == set(sum(result["grouped_manifest"].values(), []))
+    assert {r.key for r in rows} == {k for part in result["grouped_manifest"].values() for k in part}
     assert result["manifest_sha256"] == "d3b4bcefdeb0cb49f0e4e95b600f5c8f079b94ab55672cee24686169cee2ed1e"
 
 

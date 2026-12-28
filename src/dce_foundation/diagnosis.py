@@ -7,9 +7,9 @@ or a causal conclusion. Every contribution retains its source evidence IDs.
 from __future__ import annotations
 
 from collections import defaultdict, deque
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from math import fsum, isclose
-from typing import Iterable, Mapping
 
 from .representation_v2.model import Dependency, Relation
 
@@ -131,9 +131,9 @@ def rank_candidates(
     reverse: dict[str, list[Dependency]] = defaultdict(list)
     for dep in dependencies:
         if (dep.relation_type == Relation.CALLS and dep.epistemic_status == "OBSERVED"
-                and dep.source in candidate_set and dep.target in candidate_set and dep.evidence):
-            if dep.source != dep.target:
-                reverse[dep.target].append(dep)
+                and dep.source in candidate_set and dep.target in candidate_set
+                and dep.evidence and dep.source != dep.target):
+            reverse[dep.target].append(dep)
     for edges in reverse.values():
         edges.sort(key=lambda edge: (edge.source, edge.dependency_id))
 

@@ -1,9 +1,9 @@
 """Map declared OTLP cumulative counters without altering the delivery log."""
 
-from dataclasses import dataclass
-from hashlib import sha256
 import json
 import math
+from dataclasses import dataclass
+from hashlib import sha256
 
 from opentelemetry.proto.metrics.v1 import metrics_pb2
 

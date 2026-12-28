@@ -1,11 +1,11 @@
 """Small-corpus split audit. No training, file writes or generator execution."""
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from hashlib import sha256
 from itertools import combinations
-import re
 
 import networkx as nx
 

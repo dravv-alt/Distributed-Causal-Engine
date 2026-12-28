@@ -5,10 +5,10 @@ model features or infer units, topology, metric meanings, or causal relations.
 """
 from __future__ import annotations
 
+import json
 from collections import Counter
 from dataclasses import dataclass
 from hashlib import sha256
-import json
 from typing import Literal
 
 from google.protobuf.message import DecodeError

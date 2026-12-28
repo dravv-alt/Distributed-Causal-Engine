@@ -2,8 +2,8 @@
 
 import argparse
 import ast
-from hashlib import sha256
 import json
+from hashlib import sha256
 from pathlib import Path
 
 from .splits import Message, audit, split
@@ -27,8 +27,8 @@ def reconstruct(generator):
                 phrase = literals["WORDS"][label][(i + offset) % 4]
                 text = f"{phrase}; worker={i % workers}; attempt={i % attempts}"
                 key = f"SYN-{tag}-{c}-{i:03d}"
-                records.append(dict(text=text, service=f"service-{i % 4}",
-                                    timestamp=1700000000 + offset * 100000 + i, source_id=key))
+                records.append({"text": text, "service": f"service-{i % 4}",
+                                "timestamp": 1700000000 + offset * 100000 + i, "source_id": key})
                 rows.append(Message(key, text, phrase, label))
         data = (json.dumps(records, indent=2) + "\n").replace("\n", "\r\n")
         digests[name] = sha256(data.encode()).hexdigest()

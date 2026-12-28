@@ -4,7 +4,9 @@ from collections import Counter
 from decimal import Decimal
 
 from ..representation_v2.temporal import TimedSample
-from ..representation_v2.temporal_transactional import TransactionalEventTimeWindowAccumulator
+from ..representation_v2.temporal_transactional import (
+    TransactionalEventTimeWindowAccumulator,
+)
 from .counters import MAX_NS, counter_points
 from .otlp import request_type
 

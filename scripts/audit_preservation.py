@@ -1,9 +1,9 @@
 """Classify preservation discrepancies without rewriting evidence or hashes."""
 
-from hashlib import sha256
 import json
-from pathlib import Path
 import subprocess
+from hashlib import sha256
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 

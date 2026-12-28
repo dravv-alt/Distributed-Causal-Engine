@@ -1,13 +1,13 @@
 """SQLite durable intake log. The primary delivery contract is at-least-once."""
 from __future__ import annotations
 
-from contextlib import contextmanager
-from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import sqlite3
-from typing import Iterator
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
 
 from .otlp import BatchMetadata
 from .projection import project
@@ -76,7 +76,7 @@ class IntakeStore:
     def append(self, metadata: BatchMetadata, payload: bytes) -> StoredBatch:
         if self.path.exists() and self.path.stat().st_size + len(payload) > self.max_database_bytes:
             raise StoreUnavailable("SQLite local storage limit reached")
-        received_at = datetime.now(timezone.utc).isoformat()
+        received_at = datetime.now(UTC).isoformat()
         try:
             with self._connection() as connection:
                 connection.execute("BEGIN IMMEDIATE")

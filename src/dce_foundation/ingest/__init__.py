@@ -3,4 +3,4 @@
 from .app import create_app
 from .store import IntakeStore
 
-__all__ = ["create_app", "IntakeStore"]
+__all__ = ["IntakeStore", "create_app"]
