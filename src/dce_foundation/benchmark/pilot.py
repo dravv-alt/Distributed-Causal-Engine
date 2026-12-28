@@ -12,7 +12,7 @@ import pyarrow as pa
 from .audit import audit_scores
 from .isolation import predict
 from .scoring import evaluate
-from .selection import RELEASE, SEED, digest, select
+from .selection import RELEASE, SEED, STRATA, digest, select
 from .synthetic import catalog
 from .telemetry import MAX_BYTES, sanitize
 
@@ -139,6 +139,31 @@ def audit(source, run):
             "reproduced": True}
 
 
+def review(source, run):
+    """Report paired errors only after verifying the external run and holdout."""
+    receipt = audit(source, run)
+    if not receipt["external"]:
+        raise ValueError("synthetic controls cannot establish external model evidence")
+    selection = json.loads((run / "private.json").read_bytes())
+    if not selection["reserved"] or receipt["cases"] < 20:
+        raise ValueError("a sealed holdout and at least 20 external incidents are required")
+    raw = (run / "scores.json").read_bytes()
+    if digest(raw) != receipt["scores_sha256"]:
+        raise ValueError("scores changed during review")
+    report = json.loads(raw)["report"]
+    comparisons = {}
+    for group, result in report["stratum"].items():
+        model = result["methods"]["dce"]
+        comparisons[group] = {
+            "n": model["n"], "wrong": model["wrong_answers"],
+            "abstained": model["abstentions"], "edge_f1": model["edges"]["f1"],
+            "edge_support": model["edges"]["n"], "paired_top1": result["dce_vs"],
+        }
+    return {"audit": receipt, "holdout_size": len(selection["reserved"]),
+            "missing_strata": sorted(set(STRATA) - comparisons.keys()),
+            "comparisons": comparisons, "status": "external evidence ready for interpretation"}
+
+
 def smoke(root):
     root.mkdir(mode=0o700)
     source, run = root / "source", root / "run"
@@ -156,15 +181,16 @@ def smoke(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    for name in ("prepare", "predict", "score", "audit", "smoke"):
+    with_source = {"prepare": prepare, "audit": audit, "review": review}
+    for name in (*with_source, "predict", "score", "smoke"):
         action = actions.add_parser(name)
-        if name in ("prepare", "audit"):
+        if name in with_source:
             action.add_argument("source", type=Path)
         action.add_argument("run", type=Path)
     args = parser.parse_args()
     try:
-        if args.action in ("prepare", "audit"):
-            output = {"prepare": prepare, "audit": audit}[args.action](args.source, args.run)
+        if args.action in with_source:
+            output = with_source[args.action](args.source, args.run)
         else:
             output = {"predict": predict_all, "score": score, "smoke": smoke}[args.action](args.run)
     except (OSError, ValueError, KeyError, TypeError) as exc:

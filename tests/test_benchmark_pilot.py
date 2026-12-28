@@ -83,3 +83,36 @@ def test_release_requires_verified_conversion(tmp_path):
     (tmp_path / "conversion-audit.json").write_bytes(receipt)
     with pytest.raises(ValueError, match="conversion"):
         pilot.plan(tmp_path)
+
+def test_synthetic_results_cannot_open_model_review(run):
+    with pytest.raises(ValueError, match="synthetic"):
+        pilot.review(run.parent / "source", run)
+
+
+def test_missing_clock_keeps_incident_but_suppresses_timing(run):
+    source = run.parent / "source"
+    data = json.loads((source / "catalog.json").read_bytes())
+    for row in data["incidents"]:
+        row["clock_verified"] = False
+    (source / "catalog.json").write_bytes(pilot.canonical(data))
+    new = run.parent / "unverified-time"
+    pilot.prepare(source, new)
+    pilot.predict_all(new)
+    assert (new / "predictions.json").read_bytes() == (run / "predictions.json").read_bytes()
+    sl = pilot.score(new)["overall"]["methods"]["dce"]
+    assert sl["onset_error_ns"]["n"] == 0 and sl["n"] == 3
+
+
+def test_changing_root_labels_does_not_change_predictions(run):
+    source = run.parent / "source"
+    data = json.loads((source / "catalog.json").read_bytes())
+    for row in data["incidents"]:
+        row["roots"] = ["gateway"]
+        row["edges"] = [["gateway", "checkout"], ["checkout", "db"]]
+    (source / "catalog.json").write_bytes(pilot.canonical(data))
+    new = run.parent / "relabelled"
+    pilot.prepare(source, new)
+    pilot.predict_all(new)
+    assert (new / "private.json").read_bytes() != (run / "private.json").read_bytes()
+    assert (new / "predictions.json").read_bytes() == (run / "predictions.json").read_bytes()
+    assert pilot.score(new)["overall"]["methods"]["dce"]["top1"] == 0
