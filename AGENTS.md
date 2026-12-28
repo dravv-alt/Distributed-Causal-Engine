@@ -84,3 +84,7 @@ Update each item after its verification passes. Record commands, evidence, task 
   - [ ] 5b. If warranted, evaluate a controlled change against frozen baselines on untouched data, recording ablations and limitations.
 
 Never substitute synthetic checks for 4d. Do not retrain before 4d passes. Later, use RCAEval RE3 for code-induced localization and original OpenRCA for enterprise transfer.
+
+### Resume point
+
+The [pilot runbook](docs/blind-rca-runbook.md) describes the verified local interchange, synthetic controls and outstanding source checks. Resume at 1d when an authorized ops-lite v2.1 source is available. Verify file mappings and the conversion audit before 4d. Record evidence in the log before checking either item. The separate original OpenRCA archive skips do not demonstrate ops-lite readiness.
