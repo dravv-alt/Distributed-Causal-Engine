@@ -58,3 +58,29 @@ Push a single explicit ref, not all branches. Verify that the intended remote re
 ## 4. Continue until the requested work is done
 
 Repeat review → plan → implement → verify → task commits → phase-summary commit for each remaining phase. Don't pause after every phase for confirmation unless the next action is destructive, externally visible beyond authorization, genuinely blocked, or outside scope. At the end, report what works, what you actually tested, known failures or limitations, and branch/commit/push status. Do not claim that a commit, push, test, or release happened unless you verified it.
+
+## DCE implementation checklist
+
+Update each item after its verification passes. Record commands, evidence, task commits, limits and next steps in [the implementation log](docs/implementation-log.md). Work on `build`. Keep historical records unchanged. An unchecked external dependency does not prevent independent local work.
+
+- [ ] Phase 1 — Evidence integrity and evaluation contracts
+  - [ ] 1a. Audit E036 exact, near-duplicate and template-family overlap. Make grouped splits reproducible and check class coverage.
+  - [ ] 1b. Inventory missing evidence, reconcile protected files read-only and document E016/E037 shortcut risk.
+  - [ ] 1c. Freeze the pilot selection, information boundary, baselines, metrics and holdout rules.
+  - [ ] 1d. Verify ops-lite v2.1 revision, release counts, actual Parquet schemas and access.
+- [ ] Phase 2 — Diagnostic evidence correctness
+  - [ ] 2a. Reproduce both false diagnoses. Enforce symptom eligibility and explicit unknown outcomes without losing non-temporal evidence.
+  - [ ] 2b. Test direction, coverage, cycles, comparable onset, ties and positive controls.
+- [ ] Phase 3 — Transactional intake
+  - [ ] 3a. Specify stable event identity, supported counters, validation and raw retention.
+  - [ ] 3b. Process accepted events transactionally. Prove retries, deduplication, watermark and restart behavior via OTLP and replay.
+- [ ] Phase 4 — Blind RCA pilot
+  - [ ] 4a. Build the isolated telemetry-only Parquet boundary and deterministic case selection.
+  - [ ] 4b. Freeze DCE, strongest-signal and graph-only inference. Verify synthetic controls, label independence and repeatability.
+  - [ ] 4c. Validate root, affected-service, directed-edge, onset and abstention scoring independently.
+  - [ ] 4d. Seal an untouched holdout. Run and independently reproduce at least 20 eligible external TrainTicket incidents, target 30.
+- [ ] Phase 5 — Evidence-driven development
+  - [ ] 5a. Use reproducible external results to identify a justified hypothesis or a documented decision against retraining.
+  - [ ] 5b. If warranted, evaluate a controlled change against frozen baselines on untouched data, recording ablations and limitations.
+
+Never substitute synthetic checks for 4d. Do not retrain before 4d passes. Later, use RCAEval RE3 for code-induced localization and original OpenRCA for enterprise transfer.
