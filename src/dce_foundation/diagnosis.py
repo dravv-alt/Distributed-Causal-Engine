@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-import math
 from typing import Iterable, Mapping
 
 from .representation_v2.model import Dependency, Relation
@@ -52,10 +51,11 @@ def rank_candidates(
 ) -> dict:
     """Rank candidate resources from independent evidence components.
 
-    Supported signal kinds are ``neural_anomaly`` and ``symptom``. Neural
+    Supported kinds are neural_anomaly, metric_anomaly and symptom. Anomaly
     scores must be finite values in [0, 1]; they are ranked within the case,
     so their magnitude is not interpreted as calibrated confidence. Symptom
-    events contribute only when their event time is known. Edges are used only
+    events require a time. Positive scores can support non-temporal comparisons.
+    Zero is a reference value, never evidence of impact. Edges are used only
     when their relation is CALLS and their epistemic status is OBSERVED. A
     topology coverage declaration must explicitly include every candidate;
     missing edges cannot otherwise be distinguished from missing telemetry.
@@ -74,38 +74,43 @@ def rank_candidates(
     evidence_ids = [row.evidence_id for row in signal_rows]
     if any(not value for value in evidence_ids) or len(evidence_ids) != len(set(evidence_ids)):
         raise ValueError("evidence IDs must be non-empty and unique")
+    score_kinds = ("neural_anomaly", "metric_anomaly")
     for row in signal_rows:
+        if row.event_ns is not None and (type(row.event_ns) is not int or row.event_ns < 0):
+            raise ValueError("event_ns must be nonnegative integer nanoseconds")
         if row.resource_id not in candidate_set:
             raise ValueError(f"evidence references non-candidate resource: {row.resource_id}")
-        if row.kind not in {"neural_anomaly", "symptom"}:
+        if row.kind not in (*score_kinds, "symptom"):
             raise ValueError(f"unsupported evidence kind: {row.kind}")
-        if row.kind == "neural_anomaly":
-            if row.score is None or not math.isfinite(row.score) or not 0 <= row.score <= 1:
-                raise ValueError("neural anomaly scores must be finite and within [0, 1]")
+        if row.kind in score_kinds:
+            if type(row.score) not in (int, float) or not 0 <= row.score <= 1:
+                raise ValueError("anomaly scores must be finite and within [0, 1]")
         elif row.score is not None:
             raise ValueError("symptom signals do not accept a numeric score")
 
-    anomaly_rows: dict[str, list[EvidenceSignal]] = defaultdict(list)
-    symptom_rows: dict[str, list[EvidenceSignal]] = defaultdict(list)
+    # A measurement may be comparable without qualifying as a symptom.
+    rows_by_resource: dict[str, list[EvidenceSignal]] = defaultdict(list)
     for row in signal_rows:
-        (anomaly_rows if row.kind == "neural_anomaly" else symptom_rows)[row.resource_id].append(row)
+        if (row.kind == "symptom" and row.event_ns is not None) or (
+            row.score is not None and row.score > 0
+        ):
+            rows_by_resource[row.resource_id].append(row)
 
     component_ranks: dict[str, dict[str, float]] = {}
     component_evidence: dict[str, dict[str, list[str]]] = {}
+    for kind in score_kinds:
+        measurements = defaultdict(list)
+        for row in signal_rows:
+            if row.kind == kind:
+                measurements[row.resource_id].append(row)
+        values = {name: max(r.score for r in rows) for name, rows in measurements.items()}
+        if any(values.values()):
+            component_ranks[kind] = _average_ranks(values)
+            component_evidence[kind] = {
+                name: sorted(r.evidence_id for r in rows if r.score == values[name])
+                for name, rows in measurements.items()
+            }
 
-    anomaly_values = {
-        name: max(row.score for row in rows if row.score is not None)
-        for name, rows in anomaly_rows.items()
-    }
-    if anomaly_values:
-        component_ranks["neural_anomaly"] = _average_ranks(anomaly_values)
-        component_evidence["neural_anomaly"] = {
-            name: sorted(row.evidence_id for row in anomaly_rows[name]) for name in anomaly_values
-        }
-
-    rows_by_resource: dict[str, list[EvidenceSignal]] = defaultdict(list)
-    for row in signal_rows:
-        rows_by_resource[row.resource_id].append(row)
     onset_values = {
         name: min(row.event_ns for row in rows if row.event_ns is not None)
         for name, rows in rows_by_resource.items()
@@ -114,8 +119,8 @@ def rank_candidates(
     if onset_values:
         component_ranks["earliest_observed_signal"] = _average_ranks(onset_values, higher_is_better=False)
         component_evidence["earliest_observed_signal"] = {
-            name: sorted(row.evidence_id for row in signal_rows
-                         if row.resource_id == name and row.event_ns == onset_values[name])
+            name: sorted(row.evidence_id for row in rows_by_resource[name]
+                         if row.event_ns == onset_values[name])
             for name in onset_values
         }
 
@@ -132,7 +137,7 @@ def rank_candidates(
 
     component_exclusions: dict[str, dict] = {}
     if valid_edges and topology_coverage is not None and candidate_set <= topology_coverage:
-        symptomatic = set(anomaly_rows) | set(symptom_rows)
+        symptomatic = set(rows_by_resource)
         impact_values: dict[str, float] = {}
         impact_evidence: dict[str, list[str]] = {}
         for name in names:
@@ -149,11 +154,13 @@ def rank_candidates(
             edge_ids = [e.dependency_id for e in valid_edges
                         if e.target in visited | {name} and e.source in visited | {name}]
             signal_refs = [row.evidence_id for resource in affected
-                           for row in (list(anomaly_rows.get(resource, ()))
-                                       + list(symptom_rows.get(resource, ())))]
+                           for row in rows_by_resource[resource]]
             impact_evidence[name] = sorted(set(edge_ids + signal_refs))
-        component_ranks["observed_caller_impact"] = _average_ranks(impact_values)
-        component_evidence["observed_caller_impact"] = impact_evidence
+        if any(impact_values.values()):
+            component_ranks["observed_caller_impact"] = _average_ranks(impact_values)
+            component_evidence["observed_caller_impact"] = impact_evidence
+        else:
+            component_exclusions["observed_caller_impact"] = {"reason": "no_affected_callers"}
     elif valid_edges:
         component_exclusions["observed_caller_impact"] = {
             "reason": "topology_coverage_not_declared_for_all_candidates",
@@ -186,7 +193,9 @@ def rank_candidates(
     if not active_components:
         return {
             "status": "ABSTAIN",
-            "reason": "no_complete_comparable_component",
+            "diagnosis": "UNKNOWN",
+            "reason": ("no_complete_comparable_component" if rows_by_resource
+                       else "insufficient_qualifying_evidence"),
             "score_type": "within_case_ordinal_mean",
             "components_used": [],
             "components_excluded": excluded_components,
@@ -219,6 +228,7 @@ def rank_candidates(
     )
     return {
         "status": status,
+        "diagnosis": ranked[0]["resource_id"] if status == "CANDIDATE" else "UNKNOWN",
         "reason": reason,
         "score_type": "within_case_ordinal_mean",
         "components_used": list(active_components),
