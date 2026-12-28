@@ -5,6 +5,7 @@ model features or infer units, topology, metric meanings, or causal relations.
 """
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from hashlib import sha256
 import json
@@ -13,6 +14,8 @@ from typing import Literal
 from google.protobuf.message import DecodeError
 from opentelemetry.proto.collector.metrics.v1 import metrics_service_pb2
 from opentelemetry.proto.collector.trace.v1 import trace_service_pb2
+
+from .counters import MAX_NS, counter_points
 
 Signal = Literal["metrics", "traces"]
 
@@ -78,9 +81,14 @@ def _metadata_metrics(request, payload: bytes) -> BatchMetadata:
                 points = getattr(metric, data).data_points
                 count += len(points)
                 for point in points:
-                    if point.time_unix_nano:
+                    if 0 < point.time_unix_nano <= MAX_NS:
                         times.append(point.time_unix_nano)
     summary = {"signal": "metrics", "resource_count": len(request.resource_metrics), "data_points": count}
+    # Receipt remains all-or-nothing. Eligibility says nothing about duplicates
+    # or lateness, which depend on the projection's event-time parameters.
+    summary["counter_eligibility"] = dict(Counter(
+        decision.reason or "eligible" for decision in counter_points(request)
+    ))
     return BatchMetadata("metrics", sha256(payload).hexdigest(), tuple(sorted(identities)), min(times) if times else None,
                          max(times) if times else None, count, len(request.resource_metrics), json.dumps(summary, sort_keys=True))
 
@@ -95,9 +103,9 @@ def _metadata_traces(request, payload: bytes) -> BatchMetadata:
         for scope_spans in resource_spans.scope_spans:
             count += len(scope_spans.spans)
             for span in scope_spans.spans:
-                if span.start_time_unix_nano:
+                if 0 < span.start_time_unix_nano <= MAX_NS:
                     times.append(span.start_time_unix_nano)
-                if span.end_time_unix_nano:
+                if 0 < span.end_time_unix_nano <= MAX_NS:
                     times.append(span.end_time_unix_nano)
                 span_links += len(span.links)
     summary = {"signal": "traces", "resource_count": len(request.resource_spans), "spans": count, "span_links": span_links}
